@@ -1,0 +1,181 @@
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Docker Chat</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #111827;
+      color: #f9fafb;
+      margin: 0;
+      padding: 0;
+    }
+
+    header {
+      background: #1687a3;
+      padding: 16px;
+      text-align: center;
+    }
+
+    main {
+      max-width: 700px;
+      margin: 24px auto;
+      padding: 16px;
+    }
+
+    .card {
+      background: #1f2937;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    input, button {
+      padding: 12px;
+      border-radius: 8px;
+      border: none;
+      font-size: 16px;
+    }
+
+    input {
+      width: 70%;
+    }
+
+    button {
+      background: #533e85;
+      color: white;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #471580;
+    }
+
+    #messages {
+      height: 350px;
+      overflow-y: auto;
+      background: #030712;
+      padding: 12px;
+      border-radius: 8px;
+    }
+
+    .message {
+      margin-bottom: 10px;
+      padding: 8px;
+      background: #374151;
+      border-radius: 8px;
+    }
+
+    .system {
+      background: #4b5563;
+      color: #d1d5db;
+      font-style: italic;
+    }
+
+    .meta {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Docker Chat</h1>
+    <p>Chat simple corriendo con Docker Compose</p>
+  </header>
+
+  <main>
+    <section class="card" id="login">
+      <h2>Entrar al chat</h2>
+      <form id="nameForm">
+        <input id="nameInput" placeholder="Tu nombre" maxlength="20" required />
+        <button>Entrar</button>
+      </form>
+    </section>
+
+    <section class="card" id="chat" style="display: none;">
+      <h2>Sala general</h2>
+
+      <div id="messages"></div>
+
+      <form id="messageForm" style="margin-top: 12px;">
+        <input id="messageInput" placeholder="Escribe un mensaje..." maxlength="300" required />
+        <button>Enviar</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+
+    const login = document.getElementById("login");
+    const chat = document.getElementById("chat");
+    const nameForm = document.getElementById("nameForm");
+    const nameInput = document.getElementById("nameInput");
+    const messageForm = document.getElementById("messageForm");
+    const messageInput = document.getElementById("messageInput");
+    const messages = document.getElementById("messages");
+
+    function formatTime(iso) {
+      return new Date(iso).toLocaleTimeString();
+    }
+
+    function addMessage(message, isSystem = false) {
+      const div = document.createElement("div");
+      div.className = isSystem ? "message system" : "message";
+
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = isSystem
+        ? formatTime(message.time)
+        : `${message.user} Â· ${formatTime(message.time)}`;
+
+      const text = document.createElement("div");
+      text.textContent = message.text;
+
+      div.appendChild(meta);
+      div.appendChild(text);
+      messages.appendChild(div);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    nameForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      const username = nameInput.value.trim();
+
+      if (!username) return;
+
+      socket.emit("set_username", username);
+
+      login.style.display = "none";
+      chat.style.display = "block";
+      messageInput.focus();
+    });
+
+    messageForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      const text = messageInput.value.trim();
+
+      if (!text) return;
+
+      socket.emit("chat_message", { text });
+      messageInput.value = "";
+    });
+
+    socket.on("chat_history", (history) => {
+      history.forEach((message) => addMessage(message));
+    });
+
+    socket.on("chat_message", (message) => {
+      addMessage(message);
+    });
+
+    socket.on("system_message", (message) => {
+      addMessage(message, true);
+    });
+  </script>
+</body>
+</html>
